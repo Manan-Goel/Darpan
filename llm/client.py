@@ -70,6 +70,10 @@ class OllamaClient:
                 f"{self.base_url}/api/generate",
                 json=payload,
             )
+            
+            if response.status_code != 200:
+                logger.error(f"Ollama error (status {response.status_code}): {response.text}")
+                
             response.raise_for_status()
             data = response.json()
             return data.get("response", "")

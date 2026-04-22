@@ -1,4 +1,4 @@
-import { ZoomIn, ZoomOut, Focus, Download } from 'lucide-react';
+// No unused imports
 
 // Custom animations for the Knowledge Graph
 const GraphStyles = () => (
@@ -39,6 +39,13 @@ const GraphStyles = () => (
       background-image: radial-gradient(circle at 1px 1px, rgba(99, 102, 241, 0.1) 1px, transparent 0);
       background-size: 20px 20px;
     }
+    @keyframes orbit {
+      from { transform: rotate(0deg) translateX(40px) rotate(0deg); }
+      to { transform: rotate(360deg) translateX(40px) rotate(-360deg); }
+    }
+    .animate-orbit {
+      animation: orbit 4s linear infinite;
+    }
   `}</style>
 );
 
@@ -62,6 +69,7 @@ interface KnowledgeGraphProps {
     links: RawLink[];
   };
   sampleType?: 'trade' | 'defense';
+  isLoading?: boolean;
 }
 
 interface RenderNode extends RawNode {
@@ -77,6 +85,7 @@ export default function KnowledgeGraph({
   focusTarget = 'knowledge-graph',
   graphData,
   sampleType = 'trade',
+  isLoading = false,
 }: KnowledgeGraphProps) {
   return (
     <>
@@ -86,6 +95,7 @@ export default function KnowledgeGraph({
         focusTarget={focusTarget} 
         graphData={graphData} 
         sampleType={sampleType}
+        isLoading={isLoading}
       />
     </>
   );
@@ -96,6 +106,7 @@ function KnowledgeGraphContent({
   focusTarget = 'knowledge-graph',
   graphData,
   sampleType = 'trade',
+  isLoading = false,
 }: KnowledgeGraphProps) {
 
   // 🔧 Normalize IDs (CRITICAL FIX)
@@ -128,7 +139,7 @@ function KnowledgeGraphContent({
   };
 
   const getDynamicNodes = (): RenderNode[] => {
-    // 🌍 HARDCODED DEMO DATA: Trade & Economics
+    // 🌍 Defaults for demo if no data provided
     const demoNodes1: RawNode[] = [
       { id: 'World Trade Org', type: 'Organization' },
       { id: 'United States', type: 'Country' },
@@ -136,56 +147,45 @@ function KnowledgeGraphContent({
       { id: 'European Union', type: 'Organization' },
       { id: 'Semiconductors', type: 'Technology' },
       { id: 'Supply Chains', type: 'Entity' },
-      { id: 'Digital Currency', type: 'Technology' },
-      { id: 'Bilateral Trade', type: 'Event' },
-      { id: 'Trade Regulations', type: 'Event' }
     ];
 
-    // 🛡️ HARDCODED DEMO DATA: Defense & Geopolitics
     const demoNodes2: RawNode[] = [
       { id: 'NATO', type: 'Organization' },
       { id: 'Russia', type: 'Country' },
       { id: 'Ukraine', type: 'Country' },
       { id: 'Arctic Council', type: 'Organization' },
       { id: 'Intelligence Sharing', type: 'Technology' },
-      { id: 'Defense Spending', type: 'Event' },
-      { id: 'Missile Systems', type: 'Technology' },
-      { id: 'Baltic States', type: 'Country' },
-      { id: 'Energy Security', type: 'Entity' },
-      { id: 'Naval Deployments', type: 'Event' }
     ];
 
-    const demoNodes = (sampleType === 'defense') ? demoNodes2 : demoNodes1;
-
-    const displayNodes = (!graphData || !graphData.nodes || graphData.nodes.length === 0) 
-      ? demoNodes 
-      : graphData.nodes;
+    const displayNodes = (graphData && graphData.nodes && graphData.nodes.length > 0)
+      ? graphData.nodes
+      : (sampleType === 'defense' ? demoNodes2 : demoNodes1);
 
     return displayNodes.map((node, i) => {
-      // Center the first node (Global Economy)
-      if (i === 0) {
-        return {
-          ...node,
-          label: node.id,
-          x: 50,
-          y: 50,
-          size: 'large',
-          color: typeColorMap[node.type?.toLowerCase() || 'entity'] || 'indigo',
-        };
+      // Logic for positioning
+      const total = displayNodes.length;
+      const angle = (2 * Math.PI * i) / total;
+      
+      // First node in the center (optional)
+      if (i === 0 && total > 1) {
+          return {
+            ...node,
+            label: node.id,
+            x: 50,
+            y: 50,
+            size: 'large',
+            color: typeColorMap[node.type?.toLowerCase() || 'entity'] || 'indigo',
+          };
       }
 
-      // Distribute others in two concentric circles for better visual density
-      const isInnerCircle = i <= 5;
-      const totalInCircle = isInnerCircle ? 5 : (displayNodes.length - 6);
-      const angle = (2 * Math.PI * (i - (isInnerCircle ? 1 : 6))) / totalInCircle;
-      const radius = isInnerCircle ? 25 : 40;
-
+      // Others in a circle
+      const radius = total > 5 ? 35 : 25;
       return {
         ...node,
         label: node.id,
         x: 50 + radius * Math.cos(angle),
         y: 50 + radius * Math.sin(angle),
-        size: isInnerCircle ? 'medium' : 'small',
+        size: 'medium',
         color: typeColorMap[node.type?.toLowerCase() || 'entity'] || 'indigo',
       };
     });
@@ -284,6 +284,34 @@ function KnowledgeGraphContent({
 
         {/* GRAPH AREA */}
         <div className="relative h-96 sm:h-[500px] overflow-hidden bg-gradient-to-br from-indigo-50/20 to-violet-50/20">
+          
+          {/* LOADING STATE - BUFFERING ANIMATION */}
+          {isLoading && (
+            <div className="absolute inset-0 z-[10] flex flex-col items-center justify-center bg-white/40 backdrop-blur-md">
+              <div className="relative w-32 h-32">
+                {/* Orbital dots */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                   <div className="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+                </div>
+                <div className="absolute inset-0 animate-orbit">
+                   <div className="w-3 h-3 bg-violet-500 rounded-full shadow-[0_0_10px_rgba(139,92,246,0.8)]"></div>
+                </div>
+                <div className="absolute inset-0 animate-orbit [animation-delay:-2s]">
+                   <div className="w-3 h-3 bg-cyan-500 rounded-full shadow-[0_0_10px_rgba(6,182,212,0.8)]"></div>
+                </div>
+              </div>
+              <div className="mt-8 text-center">
+                <p className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-violet-600 animate-pulse">
+                  Traversing Global Ontology...
+                </p>
+                <div className="flex gap-1 mt-2 justify-center">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.1}s` }}></div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* EMPTY STATE */}
           {nodes.length === 0 && graphData && (

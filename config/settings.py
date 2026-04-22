@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # ── Ollama ─────────────────────────────────────────────
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.2"
+    ollama_model: str = "llama3.2:latest"
 
     # ── Embeddings ─────────────────────────────────────────
     embedding_model: str = "all-MiniLM-L6-v2"
@@ -54,7 +54,7 @@ class Settings(BaseSettings):
 
     # ── Server ─────────────────────────────────────────────
     host: str = "0.0.0.0"
-    port: int = 8000
+    port: int = 7860
 
     # ── RSS Feeds ──────────────────────────────────────────
     rss_feeds: list[dict] = [

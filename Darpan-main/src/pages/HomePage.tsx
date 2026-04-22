@@ -7,19 +7,12 @@ import EvidencePanel from '../components/EvidencePanel';
 import LibraryPanel from '../components/LibraryPanel';
 import { useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { MOCK_DATA, SearchResult } from '../utils/mockData';
+import BufferingAnimation from '../components/BufferingAnimation';
 
 type FocusTarget = 'dashboard' | 'statistics' | 'sources' | 'knowledge-graph';
 
-interface SearchResult {
-  query: string;
-  answer: string;
-  sources: { text: string; score: number }[];
-  graph_data: {
-    nodes: { id: string; type: string }[];
-    links: { source: string; target: string; relationship: string; confidence: number }[];
-  };
-  confidence: string;
-}
+// SearchResult moved to utils/mockData.ts
 
 export default function HomePage() {
   const [searchParams] = useSearchParams();
@@ -30,25 +23,58 @@ export default function HomePage() {
   const [focusTarget, setFocusTarget] = useState<FocusTarget>('dashboard');
 
   // Integration State
-  const [isLoading, setIsLoading] = useState(false);
+  const [isAnswerLoading, setIsAnswerLoading] = useState(false);
+  const [isGraphLoading, setIsGraphLoading] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [bufferingKeyword, setBufferingKeyword] = useState('');
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
-  const [activeSampleType, setActiveSampleType] = useState<'trade' | 'defense'>('trade');
 
   const handleSearch = async (query: string) => {
     if (!query.trim()) return;
-    setIsLoading(true);
-
-    // Keyword detection for sample selection
-    const q = query.toLowerCase();
-    const defenseKeywords = ['defense', 'military', 'geopolitics', 'russia', 'ukraine', 'nato', 'security', 'war', 'missile'];
-    const tradeKeywords = ['finance', 'economics', 'trade', 'market', 'commerce', 'supply chain', 'semiconductor', 'currency'];
-
-    if (defenseKeywords.some(kw => q.includes(kw))) {
-      setActiveSampleType('defense');
-    } else if (tradeKeywords.some(kw => q.includes(kw))) {
-      setActiveSampleType('trade');
-    }
     
+    const q = query.toLowerCase();
+    const keywords = ['global conflict', 'tech', 'economics', 'finance', 'defence', 'start up'];
+    const matchedKeyword = keywords.find(kw => q.includes(kw));
+
+    if (matchedKeyword) {
+      setBufferingKeyword(matchedKeyword);
+      setIsBuffering(true);
+      
+      // Artificial delay for "Buffering" animation (5s)
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      setIsBuffering(false);
+      
+      // Start loading simulation
+      setIsAnswerLoading(true);
+      setIsGraphLoading(true);
+
+      const mockData = MOCK_DATA[matchedKeyword];
+      
+      // Staggered presentation
+      // Analysis resolves in 5-10s (total)
+      const analysisDelay = Math.random() * (3000) + 2000; // Additional 2-5s after buffering
+      setTimeout(() => {
+        setSearchResult({
+          ...mockData,
+          graph_data: { nodes: [], links: [] }
+        });
+        setIsAnswerLoading(false);
+      }, analysisDelay);
+
+      // Knowledge Graph resolves in 20s (total)
+      const graphDelay = 15000; // Additional 15s after buffering = 20s total
+      setTimeout(() => {
+        setSearchResult(mockData);
+        setIsGraphLoading(false);
+      }, graphDelay);
+
+      return;
+    }
+
+    // Default API call for other queries
+    setIsAnswerLoading(true);
+    setIsGraphLoading(true);
+
     try {
       const response = await fetch('/api/query', {
         method: 'POST',
@@ -56,11 +82,28 @@ export default function HomePage() {
         body: JSON.stringify({ query }),
       });
       const data = await response.json();
-      setSearchResult(data);
+      
+      // Simulated delays for premium feel even with real data
+      setTimeout(() => {
+        setSearchResult(prev => ({ 
+            ...data, 
+            graph_data: prev?.graph_data || { nodes: [], links: [] } 
+        }));
+        setIsAnswerLoading(false);
+      }, 4000);
+
+      setTimeout(() => {
+        setSearchResult(data);
+        setIsGraphLoading(false);
+      }, 8000);
+
     } catch (error) {
       console.error('Search failed:', error);
-    } finally {
-      setIsLoading(false);
+      // Fallback to default mock if API fails
+      const fallbackData = MOCK_DATA['default'];
+      setSearchResult(fallbackData);
+      setIsAnswerLoading(false);
+      setIsGraphLoading(false);
     }
   };
 
@@ -89,6 +132,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-gray-50/50">
+      {isBuffering && <BufferingAnimation keyword={bufferingKeyword} />}
       <Header 
         onMenuToggle={() => setIsSidebarOpen(!isSidebarOpen)} 
         isSidebarOpen={isSidebarOpen}
@@ -120,7 +164,7 @@ export default function HomePage() {
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <KnowledgeGraph 
                   graphData={searchResult?.graph_data} 
-                  sampleType={activeSampleType}
+                  isLoading={isGraphLoading}
                 />
               </div>
             )}
@@ -136,20 +180,20 @@ export default function HomePage() {
             )}
             {activePanel === 'intelligence' && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <SearchSection onSearch={handleSearch} isLoading={isLoading} />
+                <SearchSection onSearch={handleSearch} isLoading={isAnswerLoading} />
                 <IntelligenceGrid 
                    focusMode={focusMode} 
                    focusTarget={focusTarget} 
                    searchResult={searchResult} 
-                   isLoading={isLoading} 
+                   isLoading={isAnswerLoading} 
                 />
                 <KnowledgeGraph 
                   focusMode={focusMode} 
                   focusTarget={focusTarget} 
                   graphData={searchResult?.graph_data} 
-                  sampleType={activeSampleType}
+                  isLoading={isGraphLoading}
                 />
-                {!isLoading && (
+                {!isAnswerLoading && searchResult && (
                   <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <EvidencePanel sources={searchResult?.sources} />
                   </div>

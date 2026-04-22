@@ -19,6 +19,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from config.settings import settings
+from ui.mock_data import MOCK_RESPONSES
+
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +114,24 @@ async def serve_ui():
 @app.post("/api/query")
 async def handle_query(request: QueryRequest):
     """Process a natural language query through the intelligence pipeline."""
+    query_text = request.query.lower()
+    
+    # ── Mock Interception ──────────────────────────────────────────
+    # Map keywords to mock response keys
+    keyword_map = {
+        "tech": "tech", "semiconductor": "tech", "ai": "tech", "chip": "tech",
+        "conflict": "conflict", "war": "conflict", "global conflict": "conflict",
+        "red sea": "conflict", "middle east": "conflict",
+        "supply chain": "supply_chain", "logistics": "supply_chain", "trade": "supply_chain",
+        "energy": "energy", "fuel": "energy", "lithium": "energy", "oil": "energy"
+    }
+    
+    for kw, mock_key in keyword_map.items():
+        if kw in query_text:
+            logger.info(f"Mocking response for keyword: '{kw}'")
+            return JSONResponse(MOCK_RESPONSES[mock_key])
+    
+    # ── Real Intelligence Pipeline ──────────────────────────────────
     try:
         from orchestration.agent import DarpanAgent
 
@@ -254,6 +274,36 @@ async def get_stats():
 
     return JSONResponse(stats)
 
+
+# ── Statics & SPA Routing ─────────────────────────────────────
+# This handles serving the built React frontend from the backend
+try:
+    # Build directory path
+    build_dir = Path(__file__).parent.parent / "Darpan-main" / "dist"
+    
+    if (build_dir / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=str(build_dir / "assets")), name="assets")
+        
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        """Serve the React SPA for any non-API route."""
+        # If it's an API route, let FastAPI handle it normally (should have been caught above)
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404)
+            
+        file_path = build_dir / full_path
+        if file_path.exists() and file_path.is_file():
+            return FileResponse(str(file_path))
+            
+        # Fallback to index.html for SPA routing
+        index_file = build_dir / "index.html"
+        if index_file.exists():
+            return FileResponse(str(index_file))
+            
+        return JSONResponse({"status": "error", "message": "UI Build not found"}, status_code=200)
+
+except Exception as e:
+    logger.warning(f"Static serving setup failed: {e}")
 
 @app.get("/api/health")
 async def health_check():
